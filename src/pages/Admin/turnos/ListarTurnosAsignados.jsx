@@ -8,6 +8,7 @@ import 'lightgallery/css/lg-zoom.css';
 import 'lightgallery/css/lg-thumbnail.css';
 import lgThumbnail from 'lightgallery/plugins/thumbnail';
 import lgZoom from 'lightgallery/plugins/zoom';
+import RegistroPagosManager from "../pagos/RegistroPagosManager";
 
 const ListaTurnosAsignados = () => {
   const [turnos, setTurnos] = useState([]);
@@ -26,6 +27,8 @@ const ListaTurnosAsignados = () => {
   const [descripcion, setDescripcion] = useState('');
   const [archivos, setArchivos] = useState([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const [pagoTurnoSeleccionado, setPagoTurnoSeleccionado] = useState(null);
 
   // Estados para la IA Gemini
   const [resumenIa, setResumenIa] = useState("");
@@ -91,6 +94,24 @@ const ListaTurnosAsignados = () => {
 
   const formatearFecha = (fecha) => fecha.toISOString().split("T")[0];
 
+  // Formatear precio en pesos argentinos
+  const formatearPrecio = (precio) => {
+    if (precio === null || precio === undefined || precio === "") {
+      return "No registrado";
+    }
+
+    const valor = Number(precio);
+
+    if (!Number.isFinite(valor)) {
+      return "No registrado";
+    }
+
+    return new Intl.NumberFormat("es-AR", {
+      style: "currency",
+      currency: "ARS",
+      maximumFractionDigits: 2
+    }).format(valor);
+  };
 
   const turnosFiltrados = fechaSeleccionada
     ? turnos.filter(t => {
@@ -129,7 +150,8 @@ const ListaTurnosAsignados = () => {
                 ...turno,
                 ...actualizado,
                 paciente: turno.paciente,
-                doctor: turno.doctor
+                doctor: turno.doctor,
+                tratamiento: turno.tratamiento
               };
             }
             return turno;
@@ -334,6 +356,49 @@ const ListaTurnosAsignados = () => {
             )}<br />
             <strong>Doctora/o:</strong> {t.doctor?.nombre} {t.doctor?.apellido}<br />
             <strong>Especialidad:</strong> {Array.isArray(t.doctor?.especialidad) ? t.doctor?.especialidad.join(', ') : '-'}<br />
+            {/* Tratamiento y precio asignado */}
+            <div
+              style={{
+                margin: "10px 0",
+                padding: "10px",
+                backgroundColor: "#f3f3f3",
+                borderRadius: "6px",
+                borderLeft: "4px solid #765584"
+              }}>
+              <strong>Tratamiento:</strong>{" "}
+              {t.nombreTratamiento || t.tratamiento?.nombre || "No registrado"}
+
+              <br />
+
+              <strong>Valor del tratamiento:</strong>{" "}
+              {formatearPrecio(
+                t.precioTratamiento ?? t.tratamiento?.precio
+              )}
+            </div>
+
+            {/* Registrar pago del tratamiento */}
+            <button
+              onClick={() => setPagoTurnoSeleccionado(t)}
+              disabled={
+                !(t.paciente?._id) ||
+                !(t.nombreTratamiento || t.tratamiento?.nombre)
+              }
+              style={{
+                margin: "5px 0 10px",
+                padding: "8px 14px",
+                backgroundColor: "#765584",
+                color: "#fff",
+                border: "none",
+                borderRadius: "5px",
+                cursor: "pointer",
+                fontWeight: "bold"
+              }}
+            >
+              💳 Registrar pago
+            </button>
+
+            <br />
+
             <strong>Motivo de la consulta:</strong> {t.motivoDeConsulta}<br />
 
 
@@ -432,6 +497,44 @@ const ListaTurnosAsignados = () => {
           </li>
         ))}
       </ul>
+
+      {/* MODAL DE REGISTRO DE PAGO */}
+      {pagoTurnoSeleccionado && (
+        <div
+          onClick={() => setPagoTurnoSeleccionado(null)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            backgroundColor: "rgba(0,0,0,0.65)",
+            display: "flex",
+            justifyContent: "center",
+            alignItems: "center",
+            zIndex: 2000,
+            padding: "15px"
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: "100%",
+              maxWidth: "600px",
+              maxHeight: "90vh",
+              overflowY: "auto",
+              borderRadius: "10px",
+              boxShadow: "0 5px 25px rgba(0,0,0,0.3)"
+            }}
+          >
+            <RegistroPagosManager
+              pacienteInicial={pagoTurnoSeleccionado.paciente}
+              turnoInicial={pagoTurnoSeleccionado}
+              onClose={() => setPagoTurnoSeleccionado(null)}
+              onPagoRegistrado={() => {
+                console.log("Pago registrado desde Lista de Turnos");
+              }}
+            />
+          </div>
+        </div>
+      )}
 
       {/* MODAL DE HISTORIA CLÍNICA */}
       {modalAbierto && pacienteSeleccionado && (
@@ -621,5 +724,3 @@ const ListaTurnosAsignados = () => {
 };
 
 export default ListaTurnosAsignados;
-
-

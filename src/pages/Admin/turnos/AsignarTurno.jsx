@@ -17,11 +17,13 @@ const AsignarTurno = () => {
   const [nombreNuevo, setNombreNuevo] = useState("");
   const [apellidoNuevo, setApellidoNuevo] = useState("");
   const [telefonoNuevo, setTelefonoNuevo] = useState("");
-  const [dniNuevo, setDniNuevo] = useState(""); // <-- NUEVO ESTADO
-
+  const [dniNuevo, setDniNuevo] = useState("");
   const [modoNuevoPaciente, setModoNuevoPaciente] = useState(null); // null, "nuevo", "existente"
+  const [tratamientos, setTratamientos] = useState([]);
+  const [tratamientoId, setTratamientoId] = useState("");
 
-  // Obtener odontólogos
+
+  // Obtener doctores
   useEffect(() => {
     const token = localStorage.getItem("token");
 
@@ -36,6 +38,39 @@ const AsignarTurno = () => {
         setOdontologos(soloOdontologos)
       })
       .catch(err => toast.error("Error cargando lista de doctores:", err));
+  }, []);
+
+  // Obtener tratamientos y precios registrados en el sistema
+  useEffect(() => {
+    const cargarTratamientos = async () => {
+      const token = localStorage.getItem("token");
+
+      try {
+        const res = await fetch(
+          `${import.meta.env.VITE_API_URL}/api/treatments`,
+          {
+            credentials: "include",
+            headers: {
+              Authorization: `Bearer ${token}`
+            }
+          }
+        );
+
+        if (!res.ok) {
+          throw new Error("No se pudieron obtener los tratamientos");
+        }
+
+        const data = await res.json();
+
+        setTratamientos(Array.isArray(data) ? data : []);
+
+      } catch (error) {
+        console.error("Error cargando tratamientos:", error);
+        toast.error("Error al cargar la lista de tratamientos");
+      }
+    };
+
+    cargarTratamientos();
   }, []);
 
   // Buscar turnos desde una fecha
@@ -62,7 +97,6 @@ const AsignarTurno = () => {
     const token = localStorage.getItem("token");
     try {
       const res = await fetch(`${import.meta.env.VITE_API_URL}/api/patients/registro-rapido`, {
-        // const res = await fetch("http://localhost:5000/api/patients/registro-rapido", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -82,7 +116,7 @@ const AsignarTurno = () => {
         toast.success("Paciente creado");
         setPacienteId(data._id);
         setPacienteSeleccionado(data);
-        setNombreNuevo(""); setApellidoNuevo(""); setTelefonoNuevo("");setDniNuevo("");
+        setNombreNuevo(""); setApellidoNuevo(""); setTelefonoNuevo(""); setDniNuevo("");
       } else {
         toast.error("Error: " + (data.mensaje || "No se pudo crear paciente"));
       }
@@ -98,7 +132,6 @@ const AsignarTurno = () => {
     const turnoSeleccionado = JSON.parse(turnoId);
 
     const res = await fetch(`${import.meta.env.VITE_API_URL}/api/turnos/asignar`, {
-      // const res = await fetch("http://localhost:5000/api/turnos/asignar", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -111,10 +144,11 @@ const AsignarTurno = () => {
         consultorio: turnoSeleccionado.consultorio,
         dia: turnoSeleccionado.dia,
         horario: turnoSeleccionado.horario,
-        categoria, // ✅ Enviar categoría
-        
-        // Nuevo campo "Motivo de Consulta"
-        motivoDeConsulta
+        categoria,
+        motivoDeConsulta,
+
+        // Tratamiento seleccionado
+        tratamiento: tratamientoId
       }),
     });
 
@@ -126,13 +160,26 @@ const AsignarTurno = () => {
       setOdontologoId("");
       setFecha("");
       setTurnos([]);
+      setTratamientoId("");
     } else {
       const error = await res.json();
-      toast.error("Error al asignar turno: " + (error.message || "Intente nuevamente."));
+      toast.error(
+        "Error al asignar turno: " +
+        (error.error || error.message || "Intente nuevamente.")
+      );
     }
   };
 
+  const formatearPrecio = (precio) => {
+    return new Intl.NumberFormat("es-AR", {
+      style: "currency",
+      currency: "ARS"
+    }).format(Number(precio) || 0);
+  };
 
+  const tratamientoSeleccionado = tratamientos.find(
+    tratamiento => tratamiento._id === tratamientoId
+  );
 
 
   return (
@@ -241,9 +288,50 @@ const AsignarTurno = () => {
               <option className="ui-option" value="Convenio">Convenio</option>
             </select>
 
+            {/* Selección del tratamiento */}
+            <h4 className="poppins-regular">Tratamiento</h4>
+
+            <select
+              className="ui-select"
+              value={tratamientoId}
+              onChange={(e) => setTratamientoId(e.target.value)}
+            >
+              <option className="ui-option" value="">
+                Seleccione un tratamiento
+              </option>
+
+              {tratamientos.map((tratamiento) => (
+                <option
+                  className="ui-option"
+                  key={tratamiento._id}
+                  value={tratamiento._id}
+                >
+                  {tratamiento.nombre} - {formatearPrecio(tratamiento.precio)}
+                </option>
+              ))}
+            </select>
+
+            {/* Mostrar el precio del tratamiento seleccionado */}
+            {tratamientoSeleccionado && (
+              <div style={{
+                marginTop: "8px",
+                padding: "12px",
+                borderRadius: "8px",
+                background: "#f3f3f3"
+              }}>
+                <strong>Tratamiento:</strong>{" "}
+                {tratamientoSeleccionado.nombre}
+
+                <br />
+
+                <strong>Precio:</strong>{" "}
+                {formatearPrecio(tratamientoSeleccionado.precio)}
+              </div>
+            )}
+
             {/* motivo de la consulta  */}
             <h4 className="poppins-regular">Motivo de la consulta</h4>
-            <input type="text" className="ui-input" placeholder="Ej: Control niños" value={motivoDeConsulta} onChange={((e) => setMotivoDeConsulta(e.target.value))}/>
+            <input type="text" className="ui-input" placeholder="Ej: Control niños" value={motivoDeConsulta} onChange={((e) => setMotivoDeConsulta(e.target.value))} />
 
             <h4 className="poppins-regular">Seleccione una fecha</h4>
             <input
@@ -269,7 +357,7 @@ const AsignarTurno = () => {
             <br />
             <button
               onClick={asignar}
-              disabled={!pacienteId || !turnoId || !odontologoId || !categoria || !motivoDeConsulta}
+              disabled={!pacienteId || !turnoId || !odontologoId || !categoria || !motivoDeConsulta || !tratamientoId}
               style={{ marginTop: "10px", padding: "5px 10px" }}
             >
               Asignar Turno
