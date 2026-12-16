@@ -10,6 +10,7 @@ import TurnosManager from "../doctores/turnos/TurnoManager";
 import BlogManager from "../doctores/blog/BlogManager";
 import BirthdayAlertManager from "../doctores/birthday/BirthdayAlertManager";
 import ConsultaVirtualManager from "../Admin/conferencia/ConsultaVirtualManager";
+import DoctorHonorariosManager from "../doctores/honorarios/DoctorHonorariosManager";
 
 function DoctorDashboard() {
   const [view, setView] = useState("turnos");
@@ -168,6 +169,10 @@ function DoctorDashboard() {
               <Icon icon="mdi:teleconference" /> Consulta Virtual
             </li>
 
+            <li onClick={() => { setView('pagos'); setIsMenuOpen(false) }} >
+              <Icon icon="lucide:hand-coins" /> Pagos y Tratamientos
+            </li>
+
 
             {/* <li onClick={() => { setView("pagos"); setIsMenuOpen(false); }}>
               <Icon icon="mdi:currency-usd" /> Pagos
@@ -222,7 +227,8 @@ function DoctorDashboard() {
           {view === "historiaClinica" && <HistoriaClinicaManager />}
           {view === "turnos" && <TurnosManager />}
           {view === 'consulta' && <ConsultaVirtualManager />}
-          {/* {view === "pagos" && <PagosManager />} */}
+
+          {view === "pagos" && <DoctorHonorariosManager />}
 
           {/* {view === "tratamientos" && <TratamientosManager />} */}
           {view === "blog" && <BlogManager userRole={user?.role} />}

@@ -70,8 +70,111 @@ const ReportesFinancierosManager = () => {
   }, [desde, hasta]);
 
   // Totales de resumen
-  const totalIngresado = transacciones.reduce((acc, t) => acc + t.montoPagado, 0);
-  const totalDeudor = transacciones.reduce((acc, t) => acc + t.saldoDeudor, 0);
+  // const totalIngresado = transacciones.reduce((acc, t) => acc + t.montoPagado, 0);
+  // const totalDeudor = transacciones.reduce((acc, t) => acc + t.saldoDeudor, 0);
+
+  // Obtener una fecha YYYY-MM-DD según el horario de Argentina.
+  const obtenerFechaArgentina = (fecha) => {
+    if (!fecha) return "";
+
+    // Si ya es una fecha sin horario, no convertirla.
+    if (typeof fecha === "string" && /^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
+      return fecha;
+    }
+
+    const fechaConvertida = new Date(fecha);
+
+    if (Number.isNaN(fechaConvertida.getTime())) {
+      return "";
+    }
+
+    const partes = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/Argentina/Buenos_Aires",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit"
+    }).formatToParts(fechaConvertida);
+
+    const obtenerParte = (tipo) =>
+      partes.find((parte) => parte.type === tipo)?.value;
+
+    return `${obtenerParte("year")}-${obtenerParte("month")}-${obtenerParte("day")}`;
+  };
+
+  // Obtener cuánto dinero ingresó por una transacción durante el período.
+  const obtenerPagadoEnPeriodo = (t) => {
+    const pagos = Array.isArray(t.pagosParciales)
+      ? t.pagosParciales.filter((p) => Number(p.monto) > 0)
+      : [];
+
+    // Compatibilidad con transacciones antiguas que no tengan
+    // el detalle de sus pagos parciales.
+    if (pagos.length === 0) {
+      const fechaRegistro = obtenerFechaArgentina(t.fecha);
+      const montoPagado = Number(t.montoPagado || 0);
+
+      return (
+        fechaRegistro >= desde &&
+        fechaRegistro <= hasta
+      ) ? montoPagado : 0;
+    }
+
+    return pagos
+      .filter((p) => {
+        const fechaPago = obtenerFechaArgentina(p.fecha);
+
+        return fechaPago >= desde && fechaPago <= hasta;
+      })
+      .reduce((total, p) => total + Number(p.monto || 0), 0);
+  };
+
+  // Obtener el saldo que realmente corresponde cobrar en el período.
+  const obtenerSaldoExigible = (t) => {
+    const saldo = Number(t.saldoDeudor || 0);
+
+    if (saldo <= 0) return 0;
+
+    // Si la transacción pertenece a un turno:
+    if (t.turno) {
+      const turnoAtendido =
+        String(t.turno.estadoAtencion || "").toLowerCase() === "atendido";
+
+      const fechaTurno = t.turno.dia;
+
+      // Solo considerar deuda de turnos atendidos en el período.
+      if (
+        turnoAtendido &&
+        fechaTurno &&
+        fechaTurno >= desde &&
+        fechaTurno <= hasta
+      ) {
+        return saldo;
+      }
+
+      return 0;
+    }
+
+    // Las transacciones manuales sin turno conservan
+    // el comportamiento anterior.
+    const fechaRegistro = obtenerFechaArgentina(t.fecha);
+
+    return (
+      fechaRegistro >= desde &&
+      fechaRegistro <= hasta
+    ) ? saldo : 0;
+  };
+
+  // Totales del reporte.
+  const totalIngresado = transacciones.reduce(
+    (acc, t) => acc + obtenerPagadoEnPeriodo(t),
+    0
+  );
+
+  const totalDeudor = transacciones.reduce(
+    (acc, t) => acc + obtenerSaldoExigible(t),
+    0
+  );
+
 
   // Exportar a PDF
   // const exportarPDF = () => {
@@ -130,8 +233,10 @@ const ReportesFinancierosManager = () => {
         pacienteNombre,
         t.concepto,
         `$ ${t.montoTotal}`,
-        `$ ${t.montoPagado}`,
-        `$ ${t.saldoDeudor}`,
+        `$ ${obtenerPagadoEnPeriodo(t)}`,
+        `$ ${obtenerSaldoExigible(t)}`,
+        // `$ ${t.montoPagado}`,
+        // `$ ${t.saldoDeudor}`,
         // t.metodoPago,
         obtenerMetodoPago(t),
         t.estado
@@ -244,7 +349,8 @@ const ReportesFinancierosManager = () => {
           <h2>$ {totalIngresado}</h2>
         </div>
         <div style={{ flex: 1, background: "#f8d7da", padding: "15px", borderRadius: "6px", color: "#721c24" }}>
-          <h4>Total Deudor Pendiente</h4>
+          {/* <h4>Total Deudor Pendiente</h4> */}
+          <h4>Dinero a Cobrar</h4>
           <h2>$ {totalDeudor}</h2>
         </div>
       </div>
@@ -278,8 +384,19 @@ const ReportesFinancierosManager = () => {
                   <td style={{ padding: "8px" }}>{t.paciente ? `${t.paciente.nombre} ${t.paciente.apellido}` : "Eliminado"}</td>
                   <td style={{ padding: "8px" }}>{t.concepto}</td>
                   <td style={{ padding: "8px" }}>$ {t.montoTotal}</td>
-                  <td style={{ padding: "8px", color: "green" }}>$ {t.montoPagado}</td>
-                  <td style={{ padding: "8px", color: t.saldoDeudor > 0 ? "red" : "inherit" }}>$ {t.saldoDeudor}</td>
+                  {/* <td style={{ padding: "8px", color: "green" }}>$ {t.montoPagado}</td>
+                  <td style={{ padding: "8px", color: t.saldoDeudor > 0 ? "red" : "inherit" }}>$ {t.saldoDeudor}</td> */}
+                  <td style={{ padding: "8px", color: "green" }}>
+                    $ {obtenerPagadoEnPeriodo(t)}
+                  </td>
+
+                  <td style={{
+                    padding: "8px",
+                    color: obtenerSaldoExigible(t) > 0 ? "red" : "inherit"
+                  }}>
+                    $ {obtenerSaldoExigible(t)}
+                  </td>
+
                   {/* <td style={{ padding: "8px" }}>{t.metodoPago}</td> */}
                   <td style={{ padding: "8px", color: obtenerMetodoPago(t) === "Sin especificar" ? "#888" : "inherit" }}>
                     {obtenerMetodoPago(t)}

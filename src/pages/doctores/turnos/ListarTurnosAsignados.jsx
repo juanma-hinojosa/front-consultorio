@@ -34,6 +34,8 @@ const ListaTurnosAsignados = () => {
   const [resumenIa, setResumenIa] = useState("");
   const [cargandoIa, setCargandoIa] = useState(false);
 
+  const [honorarios, setHonorarios] = useState([]);
+
   const [usuarioActual] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem("user")) || null;
@@ -67,6 +69,38 @@ const ListaTurnosAsignados = () => {
         alert("No autorizado. Inicie sesión nuevamente.");
         navigate("/");
       });
+  }, []);
+
+  useEffect(() => {
+    const cargarHonorarios = async () => {
+      try {
+        const token = localStorage.getItem("token");
+
+        const res = await fetch(
+          `${import.meta.env.VITE_API_URL}/api/finance/honorarios-doctor`,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`
+            },
+            credentials: "include"
+          }
+        );
+
+        if (!res.ok) {
+          throw new Error("No se pudieron obtener los honorarios");
+        }
+
+        const data = await res.json();
+
+        setHonorarios(Array.isArray(data) ? data : []);
+
+      } catch (error) {
+        console.error("Error al cargar honorarios:", error);
+        setHonorarios([]);
+      }
+    };
+
+    cargarHonorarios();
   }, []);
 
   const cancelarTurno = async (id) => {
@@ -123,12 +157,19 @@ const ListaTurnosAsignados = () => {
     }).format(valor);
   };
 
-  // const turnosFiltrados = fechaSeleccionada
-  //   ? turnos.filter(t => {
-  //     const fechaTurno = new Date(t.dia).toISOString().split("T")[0]; // "YYYY-MM-DD"
-  //     return fechaTurno === fechaSeleccionada;
-  //   })
-  //   : turnos;
+  const obtenerHonorariosTurno = (turnoId) => {
+    const honorariosTurno = honorarios.filter(
+      h => String(h.turno?._id || h.turno) === String(turnoId)
+    );
+
+    const total = honorariosTurno.reduce(
+      (acumulado, h) => acumulado + Number(h.montoHonorario || 0),
+      0
+    );
+
+    return total;
+  };
+
 
   const turnosFiltrados = turnos.filter(t => {
     // Primero: si es doctor, mostrar únicamente sus turnos
@@ -417,6 +458,15 @@ const ListaTurnosAsignados = () => {
               {formatearPrecio(
                 t.precioTratamiento ?? t.tratamiento?.precio
               )}
+              <br />
+
+              <strong>Honorarios del doctor:</strong>{" "}
+              <span style={{
+                color: "#2e7d32",
+                fontWeight: "bold"
+              }}>
+                {formatearPrecio(obtenerHonorariosTurno(t._id))}
+              </span>
             </div>
 
             {/* Registrar pago del tratamiento */}
@@ -526,7 +576,7 @@ const ListaTurnosAsignados = () => {
               </button>
             )}
 
-            <button
+            {/* <button
               onClick={() => cancelarTurno(t._id)}
               style={{
                 marginTop: "5px",
@@ -539,7 +589,7 @@ const ListaTurnosAsignados = () => {
               }}
             >
               Cancelar
-            </button>
+            </button> */}
           </li>
         ))}
       </ul>

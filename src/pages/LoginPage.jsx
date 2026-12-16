@@ -15,65 +15,163 @@ const LoginPage = () => {
   const navigate = useNavigate();
 
   // viejo login 
+  // const handleLogin = async (e) => {
+  //   e.preventDefault();
+  //   setLoading(true)
+
+  //   try {
+  //     const res = await fetch(`${import.meta.env.VITE_API_URL}/api/auth/login`, {
+  //       method: 'POST',
+  //       credentials: 'include',
+  //       headers: { 'Content-Type': 'application/json' },
+  //       body: JSON.stringify({ email, contraseña }),
+  //     });
+
+  //     const data = await res.json();
+
+  //     if (!res.ok) {
+  //       toast.error(data.message || 'Error al iniciar sesión');
+  //       return; // Salir temprano si hay error
+  //     }
+
+  //     // Guardar token y datos de usuario solo si la respuesta es exitosa
+  //     if (data.token) {
+  //       localStorage.setItem('token', data.token);
+  //       localStorage.setItem('user', JSON.stringify(data.user));
+  //     }
+
+  //     toast.success('Login exitoso');
+
+  //     // Esperar un momento antes de redirigir para que se vea el toast
+  //     await new Promise(resolve => setTimeout(resolve, 500));
+
+  //     // Redirigir según el rol
+  //     switch (data.user?.role) {
+  //       case 'admin':
+  //         navigate('/admin/dashboard');
+  //         break;
+  //       case 'doctor':
+  //         navigate('/doctor/dashboard');
+  //         break;
+  //       case 'recepcionista':
+  //         navigate('/recepcion/dashboard');
+  //         break;
+
+  //       case 'marketing':
+  //         navigate('/marketing/dashboard');
+  //         break;
+  //       default:
+  //         navigate('/login');
+  //     }
+  //   } catch (error) {
+  //     // Mostrar error solo si no es un error de redirección
+  //     if (!error.message.includes('redirect')) {
+  //       toast.error(error.message || 'Error del servidor');
+  //       setError("Error del servidor");
+  //     }
+  //   } finally {
+  //     setLoading(false)
+  //   }
+  // };
+
+
   const handleLogin = async (e) => {
-    e.preventDefault();
-    setLoading(true)
+  e.preventDefault();
+
+  if (loading) return;
+
+  setLoading(true);
+  setError("");
+
+  try {
+    const res = await fetch(
+      `${import.meta.env.VITE_API_URL}/api/auth/login`,
+      {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ email, contraseña })
+      }
+    );
+
+    // Leer la respuesta sin asumir que siempre será JSON.
+    const texto = await res.text();
+
+    let data = {};
 
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL}/api/auth/login`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, contraseña }),
-      });
-
-      const data = await res.json();
-
-      if (!res.ok) {
-        toast.error(data.message || 'Error al iniciar sesión');
-        return; // Salir temprano si hay error
-      }
-
-      // Guardar token y datos de usuario solo si la respuesta es exitosa
-      if (data.token) {
-        localStorage.setItem('token', data.token);
-        localStorage.setItem('user', JSON.stringify(data.user));
-      }
-
-      toast.success('Login exitoso');
-
-      // Esperar un momento antes de redirigir para que se vea el toast
-      await new Promise(resolve => setTimeout(resolve, 500));
-
-      // Redirigir según el rol
-      switch (data.user?.role) {
-        case 'admin':
-          navigate('/admin/dashboard');
-          break;
-        case 'doctor':
-          navigate('/doctor/dashboard');
-          break;
-        case 'recepcionista':
-          navigate('/recepcion/dashboard');
-          break;
-
-        case 'marketing':
-          navigate('/marketing/dashboard');
-          break;
-        default:
-          navigate('/login');
-      }
-    } catch (error) {
-      // Mostrar error solo si no es un error de redirección
-      if (!error.message.includes('redirect')) {
-        toast.error(error.message || 'Error del servidor');
-        setError("Error del servidor");
-      }
-    } finally {
-      setLoading(false)
+      data = texto ? JSON.parse(texto) : {};
+    } catch {
+      data = { message: texto };
     }
-  };
 
+    // Límite de intentos alcanzado.
+    if (res.status === 429) {
+      const mensaje =
+        "Demasiados intentos de inicio de sesión. Esperá unos minutos y volvé a intentarlo.";
+
+      setError(mensaje);
+      toast.error(mensaje);
+      return;
+    }
+
+    if (!res.ok) {
+      const mensaje =
+        data.message ||
+        data.error ||
+        "Error al iniciar sesión";
+
+      setError(mensaje);
+      toast.error(mensaje);
+      return;
+    }
+
+    if (!data.token || !data.user) {
+      throw new Error("La respuesta del servidor no contiene los datos de sesión.");
+    }
+
+    localStorage.setItem("token", data.token);
+    localStorage.setItem("user", JSON.stringify(data.user));
+
+    toast.success("Login exitoso");
+
+    await new Promise(resolve => setTimeout(resolve, 500));
+
+    switch (data.user.role) {
+      case "admin":
+        navigate("/admin/dashboard");
+        break;
+
+      case "doctor":
+        navigate("/doctor/dashboard");
+        break;
+
+      case "recepcionista":
+        navigate("/recepcion/dashboard");
+        break;
+
+      case "marketing":
+        navigate("/marketing/dashboard");
+        break;
+
+      default:
+        navigate("/login");
+    }
+
+  } catch (error) {
+    console.error("Error en login:", error);
+
+    const mensaje = error.message || "Error del servidor";
+
+    setError(mensaje);
+    toast.error(mensaje);
+
+  } finally {
+    setLoading(false);
+  }
+};
 
   return (
     <div className="admin-login-wrapper_765584">
