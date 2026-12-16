@@ -12,6 +12,7 @@ const EmpleadoList = ({ empleados, onEditar, onToggleEstado }) => (
             <th>Email</th>
             <th>Rol</th>
             <th>Especialidad</th>
+            <th>Honorarios</th>
             <th>Estado</th>
             <th>Acciones</th>
           </tr>
@@ -32,9 +33,16 @@ const EmpleadoList = ({ empleados, onEditar, onToggleEstado }) => (
                   {emp.role}
                 </span>
               </td>
+
               <td>{Array.isArray(emp.especialidad) ? emp.especialidad.join(', ') : '-'} </td>
-            
-            {/* 👇 Columna de Estado */}
+
+              <td>
+                {emp.role === 'doctor'
+                  ? `${Number(emp.porcentajeHonorarios ?? 0)}%`
+                  : '-'}
+              </td>
+
+              {/* 👇 Columna de Estado */}
               <td>
                 <span style={{
                   padding: '4px 8px',
@@ -47,25 +55,15 @@ const EmpleadoList = ({ empleados, onEditar, onToggleEstado }) => (
                   {emp.activo === false ? 'Inactivo' : 'Activo'}
                 </span>
               </td>
-            
-            
-              {/* <td>
-                <button className="btn btn-edit" onClick={() => onEditar(emp)}>
-                  <Icon icon="iconamoon:edit" />
-                </button>
-                <button className="btn btn-delete" onClick={() => onEliminar(emp._id)}>
-                  <Icon icon="material-symbols:delete-outline" />
-                </button>
-              </td> */}
 
               <td>
                 <button className="btn btn-edit" onClick={() => onEditar(emp)}>
                   <Icon icon="iconamoon:edit" />
                 </button>
-                
+
                 {/* 👇 Botón para activar/desactivar en lugar de eliminar */}
-                <button 
-                  className="btn" 
+                <button
+                  className="btn"
                   style={{ backgroundColor: emp.activo === false ? '#4caf50' : '#f44336', color: 'white' }}
                   onClick={() => onToggleEstado(emp)}
                   title={emp.activo === false ? 'Activar Perfil' : 'Desactivar Perfil'}

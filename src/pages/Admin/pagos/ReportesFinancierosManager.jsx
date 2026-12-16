@@ -132,7 +132,8 @@ const ReportesFinancierosManager = () => {
         `$ ${t.montoTotal}`,
         `$ ${t.montoPagado}`,
         `$ ${t.saldoDeudor}`,
-        t.metodoPago,
+        // t.metodoPago,
+        obtenerMetodoPago(t),
         t.estado
       ]);
     });
@@ -191,6 +192,24 @@ const ReportesFinancierosManager = () => {
     } catch (err) {
       toast.error("Error de conexión con el servidor");
     }
+  };
+
+
+  const obtenerMetodoPago = (t) => {
+    if (t.metodoPago) return t.metodoPago;
+
+    if (Array.isArray(t.pagosParciales) && t.pagosParciales.length > 0) {
+      const metodos = [
+        ...new Set(
+          t.pagosParciales
+            .map((p) => p.metodoPago)
+            .filter(Boolean)
+        ),
+      ];
+      if (metodos.length > 0) return metodos.join(", ");
+    }
+
+    return "Sin especificar";
   };
 
   return (
@@ -261,7 +280,11 @@ const ReportesFinancierosManager = () => {
                   <td style={{ padding: "8px" }}>$ {t.montoTotal}</td>
                   <td style={{ padding: "8px", color: "green" }}>$ {t.montoPagado}</td>
                   <td style={{ padding: "8px", color: t.saldoDeudor > 0 ? "red" : "inherit" }}>$ {t.saldoDeudor}</td>
-                  <td style={{ padding: "8px" }}>{t.metodoPago}</td>
+                  {/* <td style={{ padding: "8px" }}>{t.metodoPago}</td> */}
+                  <td style={{ padding: "8px", color: obtenerMetodoPago(t) === "Sin especificar" ? "#888" : "inherit" }}>
+                    {obtenerMetodoPago(t)}
+                  </td>
+
                   <td style={{ padding: "8px" }}>
                     <span style={{ padding: "3px 8px", borderRadius: "4px", fontSize: "0.8rem", background: t.estado === "Pagado" ? "#d4edda" : t.estado === "Parcial" ? "#fff3cd" : "#f8d7da", color: t.estado === "Pagado" ? "#155724" : t.estado === "Parcial" ? "#856404" : "#721c24" }}>
                       {t.estado}

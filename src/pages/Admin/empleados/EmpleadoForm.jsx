@@ -41,7 +41,8 @@ const EmpleadoForm = ({ initialData, onSuccess, onCancel }) => {
     contraseña: '',
     fechaNacimiento: '', // Almacenará YYYY-MM-DD localmente para el input HTML
     role: 'doctor',
-    especialidad: []
+    especialidad: [],
+    porcentajeHonorarios: 0
   });
 
   const token = localStorage.getItem("token");
@@ -64,7 +65,8 @@ const EmpleadoForm = ({ initialData, onSuccess, onCancel }) => {
         role: initialData.role,
         especialidad: Array.isArray(initialData.especialidad)
           ? initialData.especialidad
-          : [initialData.especialidad || '']
+          : [initialData.especialidad || ''],
+        porcentajeHonorarios: initialData.porcentajeHonorarios ?? 0
       });
     }
   }, [initialData]);
@@ -184,6 +186,39 @@ const EmpleadoForm = ({ initialData, onSuccess, onCancel }) => {
         <option value="recepcionista">Recepcionista</option>
         <option value="marketing">Marketing</option>
       </select>
+
+      {form.role === 'doctor' && (
+        <div style={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '6px',
+          margin: '10px 0',
+          padding: '12px',
+          backgroundColor: '#f3f0f6',
+          borderRadius: '6px'
+        }}>
+          <label style={{ fontWeight: 'bold', color: '#765584' }}>
+            Porcentaje de honorarios del doctor (%)
+          </label>
+
+          <input
+            type="number"
+            name="porcentajeHonorarios"
+            min="0"
+            max="100"
+            step="0.01"
+            value={form.porcentajeHonorarios}
+            onChange={handleChange}
+            placeholder="Ejemplo: 40"
+            required
+          />
+
+          <small style={{ color: '#666' }}>
+            Este porcentaje se aplicará sobre cada pago efectivamente registrado
+            por los pacientes.
+          </small>
+        </div>
+      )}
 
       {form.role === 'doctor' && (
         <div className="checkbox-group">
